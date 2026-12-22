@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#234433" />
+    <meta
+      name="description"
+      content="Simulador 3D de arados agrícolas: veja o trator lavrar o talhão em tempo real e acompanhe tração, potência, área, progresso e combustível."
+    />
+    <title>Arados 3D · Simulador de lavoura</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%23284f3c'/%3E%3Cpath d='M9 32c8-9 18-11 31-7' fill='none' stroke='%23f5efe2' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M8 25c8-7 17-9 28-6' fill='none' stroke='%23e2a03c' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M11 38c8-6 16-8 26-5' fill='none' stroke='%23f5efe2' stroke-opacity='.65' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <section id="viewport" class="viewport" aria-label="Cena 3D interativa do trator lavrando o talhão">
+        <canvas id="cena3d" aria-label="Trator com arado de aiveca lavrando um talhão de terra"></canvas>
+      </section>
+
+      <div class="hud" id="hud">
+        <!-- Marca -->
+        <header class="marca vidro" aria-label="Arados 3D, simulador de lavoura">
+          <div class="marca__simbolo" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44">
+              <circle cx="24" cy="24" r="24" fill="#284f3c" />
+              <path d="M9 32c8-9 18-11 31-7" fill="none" stroke="#f5efe2" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M8 25c8-7 17-9 28-6" fill="none" stroke="#e2a03c" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M11 38c8-6 16-8 26-5" fill="none" stroke="#f5efe2" stroke-opacity=".65" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="marca__texto">
+            <p class="marca__sobre">Simulador de lavoura</p>
+            <h1 class="marca__titulo">Arados <span>3D</span></h1>
+          </div>
+        </header>
+
+        <!-- Estado global -->
+        <div class="estado vidro" id="estadoSimulacao" data-estado="operando" role="status" aria-live="polite">
+          <span class="estado__ponto" aria-hidden="true"></span>
+          <span id="estadoTexto">Em operação</span>
+        </div>
+
+        <!-- Painel de controles -->
+        <section class="painel painel--controles vidro" id="painelControles" aria-labelledby="tituloControles">
+          <div class="painel__topo">
+            <div>
+              <p class="sobre">Ajustes do implemento</p>
+              <h2 id="tituloControles">Preparo do solo</h2>
+            </div>
+            <button
+              type="button"
+              id="btnRecolher"
+              class="btn-recolher"
+              aria-expanded="true"
+              aria-controls="corpoControles"
+              title="Recolher ou abrir os ajustes"
+            >
+              <span id="txtRecolher">Recolher</span>
+              <svg class="btn-recolher__seta" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <path d="M5 12.5 10 7.5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="painel__corpo" id="corpoControles">
+            <div class="campo campo--tipo">
+              <label for="tipoArado">Tipo de arado</label>
+              <div class="select">
+                <select id="tipoArado" aria-label="Tipo de arado"></select>
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="resumo" aria-live="polite">
+              <p class="resumo__texto" id="tipoDescricao"></p>
+              <p class="resumo__solo"><span class="resumo__selo">No solo</span><span id="tipoSoloTexto"></span></p>
+            </div>
+
+            <div class="campo campo--solo">
+              <label for="soloTextura">Textura do solo</label>
+              <div class="select select--compacto">
+                <select id="soloTextura" aria-label="Textura do solo"></select>
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <p class="campo__ajuda" id="soloAjuda"></p>
+            </div>
+
+            <div class="controles" id="controlesDinamicos"></div>
+
+            <div class="acoes">
+              <button type="button" id="btnPausar" class="btn btn--primario" aria-pressed="false">
+                <span class="btn__icone btn__icone--pausa" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><rect x="5" y="4" width="3.4" height="12" rx="1" fill="currentColor" /><rect x="11.6" y="4" width="3.4" height="12" rx="1" fill="currentColor" /></svg>
+                </span>
+                <span class="btn__icone btn__icone--play" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><path d="M6.5 4.3v11.4a.8.8 0 0 0 1.2.7l9-5.7a.8.8 0 0 0 0-1.4l-9-5.7a.8.8 0 0 0-1.2.7Z" fill="currentColor" /></svg>
+                </span>
+                <span class="btn__icone btn__icone--fim" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><path d="m4.5 10.5 3.4 3.4 7.6-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <span id="txtPausar">Pausar</span>
+              </button>
+              <button type="button" id="btnReiniciar" class="btn btn--secundario" title="Voltar ao início do talhão e começar de novo">
+                <span class="btn__icone" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="17" height="17"><path d="M4.2 10a5.8 5.8 0 1 0 1.8-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M4 4.2v3.9h3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <span>Reiniciar</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Painel de números -->
+        <aside class="painel painel--painel vidro" id="painelPainel" aria-labelledby="tituloPainel">
+          <div class="painel__topo">
+            <div>
+              <p class="sobre">Números ao vivo</p>
+              <h2 id="tituloPainel">Painel de campo</h2>
+            </div>
+            <span class="selo" id="seloCondicao" data-condicao="solo">Arado no solo</span>
+          </div>
+
+          <div class="potencia" id="blocoPotencia" data-estado="ok">
+            <div class="potencia__linha">
+              <span class="potencia__rotulo" id="potenciaRotulo">Potência na TDP</span>
+              <span class="potencia__selo" id="potenciaSelo">Carga 0%</span>
+            </div>
+            <div class="potencia__valores">
+              <span class="potencia__kw"><strong id="valorPotenciaTDP">0,0</strong><small>kW</small></span>
+              <span class="potencia__cv" id="valorPotenciaTDPCv">≈ 0,0 cv</span>
+            </div>
+            <div class="potencia__barra" id="barraCarga" role="meter" aria-label="Carga do trator de referência" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="barraCargaPreenchida"></span>
+            </div>
+            <p class="potencia__info potencia__info--longa" id="potenciaInfo">Trator de referência: 140 cv</p>
+            <p class="potencia__info potencia__info--curta" id="potenciaInfoCurta">Trator de referência: 140 cv</p>
+          </div>
+
+          <div class="metricas" role="group" aria-label="Indicadores da operação">
+            <article class="metrica metrica--tracao">
+              <div class="metrica__icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12h13M12 7l5 5-5 5M20 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </div>
+              <div class="metrica__conteudo">
+                <div class="metrica__topo">
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Esforço de tração</span><span class="rotulo-curto">Tração</span></span>
+                  <span class="metrica__valor"><strong id="valorTracao">15,4</strong><small id="unidadeTracao">kN</small></span>
+                </div>
+                <p class="metrica__detalhe" id="detalheTracao">—</p>
+              </div>
+            </article>
+
+            <article class="metrica metrica--potencia-barra">
+              <div class="metrica__icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M13.5 2.5 5.5 13.2h5.2l-1.2 8.3 8.5-11.4h-5.3l.8-7.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+              </div>
+              <div class="metrica__conteudo">
+                <div class="metrica__topo">
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Potência na barra</span><span class="rotulo-curto">Na barra</span></span>
+                  <span class="metrica__valor"><strong id="valorPotenciaBarra">44,0</strong><small id="unidadePotenciaBarra">kW</small></span>
+                </div>
+                <p class="metrica__detalhe" id="detalhePotenciaBarra">—</p>
+              </div>
+            </article>
+
+            <article class="metrica metrica--area">
+              <div class="metrica__icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h16v14H4zM4 10.7h16M9.3 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+              </div>
+              <div class="metrica__conteudo">
+                <div class="metrica__topo">
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Área trabalhada</span><span class="rotulo-curto">Área</span></span>
+                  <span class="metrica__valor"><strong id="valorArea">0,0000</strong><small>ha</small></span>
+                </div>
+                <p class="metrica__detalhe" id="detalheArea">—</p>
+              </div>
+            </article>
+
+            <article class="metrica metrica--progresso">
+              <div class="metrica__icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 19v-7M12 19V5M19 19v-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+              </div>
+              <div class="metrica__conteudo">
+                <div class="metrica__topo">
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Progresso do talhão</span><span class="rotulo-curto">Progresso</span></span>
+                  <span class="metrica__valor"><strong id="valorProgresso">0%</strong></span>
+                </div>
+                <p class="metrica__detalhe" id="detalheProgresso">—</p>
+                <div class="barra" id="barraProgresso" role="progressbar" aria-label="Progresso do talhão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span id="barraProgressoPreenchida"></span>
+                </div>
+              </div>
+            </article>
+
+            <article class="metrica metrica--combustivel">
+              <div class="metrica__icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3.2c3 4 5.8 6.8 5.8 9.9a5.8 5.8 0 0 1-11.6 0c0-3.1 2.8-5.9 5.8-9.9Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+              </div>
+              <div class="metrica__conteudo">
+                <div class="metrica__topo">
+                  <span class="metrica__rotulo"><span class="rotulo-longo">Combustível gasto</span><span class="rotulo-curto">Combustível</span></span>
+                  <span class="metrica__valor"><strong id="valorCombustivel">0,000</strong><small>L</small></span>
+                </div>
+                <p class="metrica__detalhe metrica__detalhe--combustivel" id="detalheCombustivel">
+                  <span id="detalheCombustivelTaxa">—</span><span class="detalheCombustivel__fonte" id="detalheCombustivelFonte"></span>
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <details class="formulas" id="formulas">
+            <summary>
+              <span>Como os números são calculados</span>
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </summary>
+            <div class="formulas__corpo" id="formulasCorpo"></div>
+          </details>
+
+          <p class="nota-modelo">Estimativa ASABE D497.7 (relatório de combustível) · não substitui ensaio de campo.</p>
+        </aside>
+
+        <!-- Câmeras e dica -->
+        <div class="dock">
+          <div class="cameras vidro" role="group" aria-label="Câmeras">
+            <button type="button" class="camara is-active" data-camera="livre" aria-pressed="true" title="Câmera livre (tecla 1)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2" /><path d="M4.2 12a7.8 7.8 0 0 1 13.4-5.4M19.8 12a7.8 7.8 0 0 1-13.4 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M18.6 3.6v3.2h-3.2M5.4 20.4v-3.2h3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>Livre</span>
+            </button>
+            <button type="button" class="camara" data-camera="trator" aria-pressed="false" title="Câmera do trator (tecla 2)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+              <span>Trator</span>
+            </button>
+            <button type="button" class="camara" data-camera="topo" aria-pressed="false" title="Câmera de topo (tecla 3)">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M4 12h16M12 5v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-opacity=".7" /></svg>
+              <span>Topo</span>
+            </button>
+          </div>
+          <p class="hint" id="dicaCamera">Arraste para orbitar · role para aproximar · botão direito move</p>
+        </div>
+      </div>
+
+      <!-- Tela de carregamento -->
+      <div id="carregando" class="carregando" role="status" aria-live="polite">
+        <div class="carregando__emblema" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="58" height="58">
+            <circle cx="24" cy="24" r="24" fill="#f0e7d5" />
+            <path d="M9 32c8-9 18-11 31-7" fill="none" stroke="#284f3c" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M8 25c8-7 17-9 28-6" fill="none" stroke="#c4862c" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M11 38c8-6 16-8 26-5" fill="none" stroke="#284f3c" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p class="carregando__sobre">Simulador de lavoura</p>
+        <h2 class="carregando__titulo">Preparando o talhão</h2>
+        <p class="carregando__texto">Montando o trator, o arado e o terreno…</p>
+        <div class="carregando__linha" aria-hidden="true"><span></span></div>
+      </div>
+
+      <!-- Erro de WebGL / inicialização -->
+      <div id="erroWebgl" class="erro" role="alert" hidden>
+        <p class="erro__sobre">Arados 3D</p>
+        <h2>Não foi possível abrir a cena 3D</h2>
+        <p id="erroMensagem">O navegador não conseguiu iniciar o WebGL.</p>
+        <p class="erro__dica">
+          Verifique se o WebGL está ativado e se a página foi aberta por um servidor HTTP local
+          (por exemplo, <code>python3 -m http.server</code>). Depois recarregue a página.
+        </p>
+      </div>
+
+      <noscript>
+        <div class="erro">
+          <h2>JavaScript necessário</h2>
+          <p>Ative o JavaScript para rodar o simulador de arados.</p>
+        </div>
+      </noscript>
+    </div>
+
+    <script>
+      // Se os módulos não carregarem (por exemplo, abrindo index.html como arquivo),
+      // troca a tela de carregamento por uma orientação clara em vez de deixar o app preso.
+      window.addEventListener(
+        'error',
+        function () {
+          if (document.documentElement.dataset.ready) return;
+          var carregando = document.getElementById('carregando');
+          var erro = document.getElementById('erroWebgl');
+          var mensagem = document.getElementById('erroMensagem');
+          if (carregando && erro) {
+            carregando.hidden = true;
+            erro.hidden = false;
+            if (mensagem) {
+              mensagem.textContent =
+                'Os módulos do simulador não foram carregados. Abra a pasta por um servidor HTTP local, como python3 -m http.server.';
+            }
+          }
+        },
+        true,
+      );
+    </script>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
